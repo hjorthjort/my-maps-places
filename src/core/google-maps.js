@@ -10,9 +10,12 @@ export function isGoogleMapsUrl(value) {
       return false;
     }
 
+    const isDedicatedMapsHost = url.hostname.startsWith('maps.google.');
+
     return (
       url.hostname === 'maps.app.goo.gl' ||
       url.hostname === 'goo.gl' ||
+      isDedicatedMapsHost ||
       url.pathname.includes('/maps')
     );
   } catch {

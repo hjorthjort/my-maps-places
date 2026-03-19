@@ -34,7 +34,9 @@ const xmlParser = new XMLParser({
 
 const PLACE_NAME_KEYS = [
   'name',
+  'namn',
   'title',
+  'titel',
   'label',
   'placeName',
   'displayName',
@@ -42,11 +44,11 @@ const PLACE_NAME_KEYS = [
   'locationName',
   'venue',
 ];
-const DESCRIPTION_KEYS = ['description', 'details', 'summary', 'about', 'text', 'body'];
-const NOTE_KEYS = ['note', 'notes', 'comment', 'comments', 'memo', 'annotation', 'personalNote'];
-const ADDRESS_KEYS = ['address', 'formattedAddress', 'fullAddress', 'vicinity'];
+const DESCRIPTION_KEYS = ['description', 'details', 'summary', 'about', 'text', 'body', 'reviewTextPublished'];
+const NOTE_KEYS = ['note', 'notes', 'comment', 'comments', 'memo', 'annotation', 'personalNote', 'anteckning', 'kommentar'];
+const ADDRESS_KEYS = ['address', 'formattedAddress', 'fullAddress', 'vicinity', 'adress'];
 const COLLECTION_KEYS = ['listName', 'list', 'folder', 'folderName', 'mapName', 'layer', 'category', 'group', 'collection'];
-const URL_KEYS = ['url', 'href', 'link', 'googleMapsUrl', 'googleMapsUri', 'mapsUrl', 'placeUrl', 'shareUrl'];
+const URL_KEYS = ['url', 'href', 'link', 'googleMapsUrl', 'googleMapsUri', 'mapsUrl', 'placeUrl', 'shareUrl', 'webbadress'];
 const WEBSITE_KEYS = ['website', 'site', 'homepage'];
 const PLACE_ARRAY_KEYS = new Set([
   'places',
@@ -237,7 +239,10 @@ function extractKmlExtendedData(extendedData) {
 
 function parseGeoJsonEntry(buffer, fileContext) {
   const text = bufferToText(buffer);
-  const parsed = JSON.parse(text);
+  return parseGeoJsonValue(JSON.parse(text), fileContext);
+}
+
+function parseGeoJsonValue(parsed, fileContext) {
   const features =
     parsed.type === 'FeatureCollection'
       ? parsed.features || []
@@ -249,22 +254,39 @@ function parseGeoJsonEntry(buffer, fileContext) {
 
   return features
     .map((feature) => {
-      const coordinates = extractCoordinatesFromValue(feature.geometry, 'geometry');
+      const coordinates =
+        extractCoordinatesFromValue(feature.geometry?.coordinates, 'coordinates') ||
+        extractCoordinatesFromValue(feature.geometry, 'geometry');
       const props = feature.properties || {};
+      const location = isObject(props.location) ? props.location : {};
+      const placeDetails = isObject(props.place) ? props.place : {};
+      const name =
+        pickFirstString(props, PLACE_NAME_KEYS) ||
+        pickFirstString(location, PLACE_NAME_KEYS) ||
+        pickFirstString(placeDetails, PLACE_NAME_KEYS);
+      const address =
+        pickFirstString(props, ADDRESS_KEYS) ||
+        pickFirstString(location, ADDRESS_KEYS) ||
+        pickFirstString(placeDetails, ADDRESS_KEYS);
       const googleMapsUrl =
-        firstMapsUrl([pickFirstString(props, URL_KEYS), pickFirstString(props, WEBSITE_KEYS)]) ||
+        firstMapsUrl([
+          pickFirstString(props, URL_KEYS),
+          pickFirstString(location, URL_KEYS),
+          pickFirstString(placeDetails, URL_KEYS),
+          pickFirstString(props, WEBSITE_KEYS),
+        ]) ||
         buildGoogleMapsUrl({
           latitude: coordinates?.latitude ?? null,
           longitude: coordinates?.longitude ?? null,
-          name: pickFirstString(props, PLACE_NAME_KEYS),
-          address: pickFirstString(props, ADDRESS_KEYS),
+          name,
+          address,
         });
 
       return {
-        name: pickFirstString(props, PLACE_NAME_KEYS) || fileContext.defaultCollection,
+        name: name || fileContext.defaultCollection,
         description: stripHtml(pickFirstString(props, DESCRIPTION_KEYS)),
         note: stripHtml(pickFirstString(props, NOTE_KEYS)),
-        address: pickFirstString(props, ADDRESS_KEYS),
+        address,
         website: pickFirstString(props, WEBSITE_KEYS),
         googleMapsUrl,
         latitude: coordinates?.latitude ?? null,
@@ -283,11 +305,28 @@ function parseGeoJsonEntry(buffer, fileContext) {
 function parseJsonEntry(buffer, fileContext) {
   const text = bufferToText(buffer);
   const parsed = JSON.parse(text);
+
+  if (looksLikeGeoJsonValue(parsed)) {
+    return parseGeoJsonValue(parsed, fileContext);
+  }
+
   const output = [];
 
   walkJsonValue(parsed, { ...fileContext, collection: fileContext.defaultCollection, path: [] }, output);
 
   return output;
+}
+
+function looksLikeGeoJsonValue(value) {
+  if (Array.isArray(value)) {
+    return value.every((item) => isObject(item) && (item.type === 'Feature' || item.geometry || item.properties));
+  }
+
+  if (!isObject(value)) {
+    return false;
+  }
+
+  return value.type === 'FeatureCollection' || value.type === 'Feature' || Array.isArray(value.features);
 }
 
 function walkJsonValue(value, context, output) {

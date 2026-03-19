@@ -90,6 +90,63 @@ test('extracts saved places from CSV exports with capitalized headers', async ()
   assert.match(result.places[0].googleMapsUrl, /google\.com\/maps\/place/);
 });
 
+test('extracts saved places from Swedish CSV exports', async () => {
+  const csv = [
+    'Namn,Anteckning,Webbadress,Taggar,Kommentar',
+    '"Cafe du Centre","Brunch stop","https://www.google.com/maps/place/Cafe+du+Centre/data=!4m2!3m1!1s0x123",,""',
+  ].join('\n');
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'Takeout/Sparad/Favoritplatser.csv',
+      buffer: Buffer.from(csv),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].name, 'Cafe du Centre');
+  assert.equal(result.places[0].note, 'Brunch stop');
+  assert.equal(result.places[0].collection, 'Favoritplatser');
+  assert.match(result.places[0].googleMapsUrl, /google\.com\/maps\/place/);
+});
+
+test('extracts saved places from Takeout feature collections', async () => {
+  const json = JSON.stringify({
+    type: 'FeatureCollection',
+    features: [
+      {
+        type: 'Feature',
+        geometry: {
+          type: 'Point',
+          coordinates: [-0.3749191, 39.474009],
+        },
+        properties: {
+          google_maps_url: 'http://maps.google.com/?cid=1701519618424257765',
+          location: {
+            name: 'Orxateria Daniel',
+            address: 'C. del Mar, 4, Ciutat Vella, 46003 València, Valencia, Spanien',
+          },
+        },
+      },
+    ],
+  });
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'Takeout/Maps (dina platser)/Sparade platser.json',
+      buffer: Buffer.from(json),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].name, 'Orxateria Daniel');
+  assert.equal(result.places[0].collection, 'Sparade platser');
+  assert.equal(result.places[0].address, 'C. del Mar, 4, Ciutat Vella, 46003 València, Valencia, Spanien');
+  assert.equal(result.places[0].latitude, 39.474009);
+  assert.equal(result.places[0].longitude, -0.374919);
+  assert.equal(result.places[0].googleMapsUrl, 'http://maps.google.com/?cid=1701519618424257765');
+});
+
 test('extracts supported files from zip uploads', async () => {
   const html = `
     <html>
