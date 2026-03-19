@@ -1,0 +1,99 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import AdmZip from 'adm-zip';
+
+import { extractPlaces } from '../src/core/extractor.js';
+
+test('extracts pins from KML placemarks', async () => {
+  const kml = `<?xml version="1.0" encoding="UTF-8"?>
+    <kml>
+      <Document>
+        <Folder>
+          <name>Favorites</name>
+          <Placemark>
+            <name>Cafe de Flore</name>
+            <description><![CDATA[Classic cafe in Saint-Germain.]]></description>
+            <Point>
+              <coordinates>2.333249,48.85463,0</coordinates>
+            </Point>
+          </Placemark>
+        </Folder>
+      </Document>
+    </kml>`;
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'paris.kml',
+      buffer: Buffer.from(kml),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].collection, 'Favorites');
+  assert.equal(result.places[0].name, 'Cafe de Flore');
+  assert.equal(result.places[0].description, 'Classic cafe in Saint-Germain.');
+  assert.match(result.places[0].googleMapsUrl, /google\.com\/maps\/search/);
+});
+
+test('extracts nested JSON list exports', async () => {
+  const json = JSON.stringify({
+    listName: 'Want to go',
+    places: [
+      {
+        name: 'Eiffel Tower',
+        note: 'Sunset stop',
+        url: 'https://www.google.com/maps/place/Eiffel+Tower/@48.85837,2.294481,17z',
+        location: {
+          latitude: 48.85837,
+          longitude: 2.294481,
+        },
+      },
+    ],
+  });
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'Saved Places.json',
+      buffer: Buffer.from(json),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].collection, 'Want to go');
+  assert.equal(result.places[0].note, 'Sunset stop');
+  assert.equal(result.places[0].latitude, 48.85837);
+  assert.equal(result.places[0].longitude, 2.294481);
+  assert.match(result.artifacts.markdown, /Eiffel Tower/);
+});
+
+test('extracts supported files from zip uploads', async () => {
+  const html = `
+    <html>
+      <body>
+        <h2>Food</h2>
+        <ul>
+          <li>
+            <a href="https://www.google.com/maps/place/Le+Bon+Marche/@48.8511,2.325,17z">Le Bon Marche</a>
+            Great lunch stop near the river.
+          </li>
+        </ul>
+      </body>
+    </html>
+  `;
+
+  const zip = new AdmZip();
+  zip.addFile('Saved/Food.html', Buffer.from(html));
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'takeout.zip',
+      buffer: zip.toBuffer(),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].collection, 'Food');
+  assert.equal(result.places[0].name, 'Le Bon Marche');
+  assert.match(result.places[0].description, /Great lunch stop/);
+});

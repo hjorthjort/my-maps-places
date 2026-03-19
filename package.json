@@ -1,0 +1,26 @@
+{
+  "name": "google-maps-extractor",
+  "version": "0.1.0",
+  "description": "Extract Google Maps saved places and My Maps pins into shareable formats.",
+  "type": "module",
+  "bin": {
+    "gme": "./src/cli.js"
+  },
+  "scripts": {
+    "cli": "node src/cli.js",
+    "test": "node --test"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "adm-zip": "^0.5.16",
+    "cheerio": "^1.2.0",
+    "commander": "^14.0.3",
+    "express": "^5.2.1",
+    "fast-xml-parser": "^5.5.6",
+    "multer": "^2.1.1",
+    "papaparse": "^5.5.3"
+  }
+}
