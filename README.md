@@ -1,6 +1,6 @@
 # Google Maps Extractor
 
-CLI tool for turning Google Maps saved places or My Maps pins into shareable files.
+Local browser app and CLI for turning Google Maps saved places or My Maps pins into shareable files.
 
 It accepts:
 
@@ -20,6 +20,14 @@ It produces:
 ```bash
 npm install
 ```
+
+## Run the browser app
+
+```bash
+npm start
+```
+
+Open `http://localhost:3000`.
 
 ## Run the CLI
 

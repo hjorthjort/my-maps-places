@@ -3,10 +3,12 @@
   "version": "0.1.0",
   "description": "Extract Google Maps saved places and My Maps pins into shareable formats.",
   "type": "module",
+  "main": "src/server.js",
   "bin": {
     "gme": "./src/cli.js"
   },
   "scripts": {
+    "start": "node src/server.js",
     "cli": "node src/cli.js",
     "test": "node --test"
   },
