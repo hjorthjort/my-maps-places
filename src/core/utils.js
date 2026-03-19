@@ -62,8 +62,10 @@ export function pickFirstString(object, keys) {
     return '';
   }
 
+  const valueMap = buildNormalisedObjectMap(object);
+
   for (const key of keys) {
-    const value = object[key];
+    const value = valueMap.get(normaliseLookupKey(key));
 
     if (typeof value === 'string') {
       const cleaned = cleanText(value);
@@ -81,8 +83,10 @@ export function pickFirstArrayString(object, keys) {
     return '';
   }
 
+  const valueMap = buildNormalisedObjectMap(object);
+
   for (const key of keys) {
-    const value = object[key];
+    const value = valueMap.get(normaliseLookupKey(key));
 
     if (Array.isArray(value)) {
       const stringValue = value.find((item) => typeof item === 'string' && cleanText(item));
@@ -137,4 +141,18 @@ export function uniqueStrings(values) {
 
 export function isObject(value) {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function buildNormalisedObjectMap(object) {
+  const map = new Map();
+
+  for (const [key, value] of Object.entries(object)) {
+    map.set(normaliseLookupKey(key), value);
+  }
+
+  return map;
+}
+
+function normaliseLookupKey(value) {
+  return cleanText(value).toLowerCase().replace(/[^a-z0-9]+/g, '');
 }

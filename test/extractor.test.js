@@ -70,6 +70,26 @@ test('extracts nested JSON list exports', async () => {
   assert.match(result.artifacts.markdown, /Eiffel Tower/);
 });
 
+test('extracts saved places from CSV exports with capitalized headers', async () => {
+  const csv = [
+    'Title,Comment,Google Maps URL,List Name',
+    '"Cafe de Flore","Window table if possible","https://www.google.com/maps/place/Cafe+de+Flore/@48.8546,2.3332,17z","Favorites"',
+  ].join('\n');
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'Saved/Favorites.csv',
+      buffer: Buffer.from(csv),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].name, 'Cafe de Flore');
+  assert.equal(result.places[0].note, 'Window table if possible');
+  assert.equal(result.places[0].collection, 'Favorites');
+  assert.match(result.places[0].googleMapsUrl, /google\.com\/maps\/place/);
+});
+
 test('extracts supported files from zip uploads', async () => {
   const html = `
     <html>
