@@ -1,14 +1,20 @@
-# Google Maps Extractor
+# Saved Places Reporter
 
-Local browser app and CLI for turning Google Maps saved places or My Maps pins into shareable files.
+Local website and CLI for turning Google Maps saved places or My Maps pins into a filtered report.
 
-It accepts:
+The website flow is:
 
-- Google Takeout zips or extracted folders
-- My Maps `KML` or `KMZ`
-- Raw `JSON`, `CSV`, `HTML`, or `GeoJSON` exports
+1. Upload a Google Takeout zip/folder, My Maps `KML`/`KMZ`, or raw `JSON`/`CSV`/`HTML`/`GeoJSON`
+2. Draw a rectangle on a map to limit the geographic area
+3. Build a report with:
+   - title
+   - description
+   - personal note
+   - whether the place still appears to exist
+   - a sensitivity warning when a personal note looks risky
+4. Create a Google Sheet with the filtered rows and note highlights
 
-It produces:
+It also still produces:
 
 - `places.json`
 - `places.csv`
@@ -28,6 +34,22 @@ npm start
 ```
 
 Open `http://localhost:3000`.
+
+## Enable Google Sheet creation
+
+The report website can create a real Google Sheet in your Google account, but you need a browser OAuth client first.
+
+1. Create a Google Cloud project
+2. Enable the Google Sheets API
+3. Create an OAuth client for a web application
+4. Add `http://localhost:3000` as an authorized JavaScript origin
+5. Run the app with:
+
+```bash
+GOOGLE_OAUTH_CLIENT_ID=your-client-id.apps.googleusercontent.com npm start
+```
+
+Without that env var, the app still works for extraction, area filtering, review, and downloads.
 
 ## Run the CLI
 
@@ -57,7 +79,9 @@ Export a custom map as `KML` or `KMZ`, then upload that file.
 ## Notes
 
 - The extractor is schema-tolerant. It uses heuristics so it can handle different export shapes without one exact file format.
-- If a place only has coordinates, it still gets a generated Google Maps search URL.
+- Geographic filtering only applies to places that have coordinates.
+- The existence check is best-effort. It checks the Google Maps result page and classifies rows as `Likely`, `No`, or `Unknown`.
+- Sensitive note detection is also heuristic. It currently flags things that look like phone numbers, email addresses, street addresses, access/security info, or booking details.
 - If Google does not include a place description or note in the export, the output will not invent one.
 
 ## Test

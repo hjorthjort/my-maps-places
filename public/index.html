@@ -3,394 +3,110 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Google Maps Extractor</title>
-    <style>
-      :root {
-        --ink: #132726;
-        --muted: #49615e;
-        --paper: #f6f1e8;
-        --accent: #0f766e;
-        --accent-soft: #d6f0ed;
-        --card: rgba(255, 252, 247, 0.92);
-        --line: rgba(19, 39, 38, 0.12);
-        --shadow: 0 24px 60px rgba(19, 39, 38, 0.12);
-      }
-
-      * {
-        box-sizing: border-box;
-      }
-
-      body {
-        margin: 0;
-        min-height: 100vh;
-        color: var(--ink);
-        font-family: "Avenir Next", "Segoe UI", sans-serif;
-        background:
-          radial-gradient(circle at top left, rgba(15, 118, 110, 0.14), transparent 26rem),
-          radial-gradient(circle at bottom right, rgba(209, 115, 72, 0.18), transparent 24rem),
-          linear-gradient(180deg, var(--paper), #f3eadb 60%, #efe4d3);
-      }
-
-      main {
-        width: min(1100px, calc(100% - 2rem));
-        margin: 0 auto;
-        padding: 2rem 0 3rem;
-      }
-
-      .hero {
-        padding: 1.5rem 0 1rem;
-      }
-
-      h1,
-      h2 {
-        font-family: "Iowan Old Style", "Palatino Linotype", serif;
-        margin: 0;
-        line-height: 0.96;
-      }
-
-      h1 {
-        font-size: clamp(2.8rem, 8vw, 5.6rem);
-        letter-spacing: -0.06em;
-      }
-
-      p {
-        color: var(--muted);
-        line-height: 1.6;
-      }
-
-      .grid {
-        display: grid;
-        gap: 1.25rem;
-        grid-template-columns: 1.3fr 0.9fr;
-      }
-
-      .panel {
-        background: var(--card);
-        border: 1px solid var(--line);
-        border-radius: 1.4rem;
-        box-shadow: var(--shadow);
-        padding: 1.2rem;
-      }
-
-      .dropzone {
-        border: 2px dashed rgba(15, 118, 110, 0.35);
-        border-radius: 1.1rem;
-        padding: 1.25rem;
-        background: rgba(214, 240, 237, 0.35);
-      }
-
-      .actions,
-      .downloads,
-      .metrics {
-        display: flex;
-        flex-wrap: wrap;
-        gap: 0.75rem;
-      }
-
-      button,
-      .button-link {
-        appearance: none;
-        border: 0;
-        border-radius: 999px;
-        cursor: pointer;
-        padding: 0.8rem 1.1rem;
-        font: inherit;
-        text-decoration: none;
-      }
-
-      .primary {
-        background: var(--ink);
-        color: white;
-      }
-
-      .secondary {
-        background: var(--accent-soft);
-        color: var(--ink);
-      }
-
-      .ghost {
-        background: white;
-        color: var(--ink);
-        border: 1px solid var(--line);
-      }
-
-      .status {
-        min-height: 1.4rem;
-        font-weight: 600;
-        color: var(--accent);
-      }
-
-      .file-list {
-        margin: 1rem 0 0;
-        padding: 0;
-        list-style: none;
-      }
-
-      .file-list li {
-        display: flex;
-        justify-content: space-between;
-        gap: 1rem;
-        padding: 0.6rem 0;
-        border-bottom: 1px solid var(--line);
-        color: var(--muted);
-      }
-
-      .metric {
-        min-width: 8rem;
-        padding: 0.9rem 1rem;
-        border-radius: 1rem;
-        background: rgba(255, 255, 255, 0.7);
-        border: 1px solid var(--line);
-      }
-
-      .metric strong {
-        display: block;
-        font-size: 1.55rem;
-      }
-
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        margin-top: 1rem;
-      }
-
-      th,
-      td {
-        padding: 0.7rem 0.55rem;
-        border-bottom: 1px solid var(--line);
-        text-align: left;
-        vertical-align: top;
-      }
-
-      .hidden {
-        display: none;
-      }
-
-      @media (max-width: 900px) {
-        .grid {
-          grid-template-columns: 1fr;
-        }
-      }
-    </style>
+    <title>Saved Places Reporter</title>
+    <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+    <link rel="stylesheet" href="/vendor/leaflet-draw/leaflet.draw.css" />
+    <link rel="stylesheet" href="/styles.css" />
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="/vendor/leaflet/leaflet.js" defer></script>
+    <script src="/vendor/leaflet-draw/leaflet.draw.js" defer></script>
+    <script type="module" src="/app.js"></script>
   </head>
   <body>
-    <main>
+    <main class="shell">
       <section class="hero">
-        <h1>Extract your pinned places into files people can actually use.</h1>
-        <p>
-          Upload a Google Takeout zip or folder, a My Maps <code>.kml</code>/<code>.kmz</code>,
-          or a raw JSON/HTML/CSV export. The app normalizes your places and gives you
-          <code>JSON</code>, <code>CSV</code>, <code>GeoJSON</code>, and <code>Markdown</code>.
+        <span class="eyebrow">Archive to Sheet</span>
+        <h1>Upload a saved places archive, draw an area, and turn it into a reviewable Google Sheet.</h1>
+        <p class="hero-copy">
+          The app extracts your saved locations, lets you limit them to a geographic box, checks whether
+          each place still appears to exist, and flags personal notes that look sensitive before anything
+          gets pushed into Google Sheets.
         </p>
       </section>
 
-      <section class="grid">
-        <div class="panel">
-          <h2>Import</h2>
-          <div id="dropzone" class="dropzone">
-            <div class="actions">
-              <button id="pickFilesButton" class="primary" type="button">Choose files</button>
-              <button id="pickFolderButton" class="secondary" type="button">Choose folder</button>
-              <button id="extractButton" class="ghost" type="button">Run extraction</button>
+      <section class="layout">
+        <div class="panel panel-upload">
+          <div class="panel-header">
+            <div>
+              <span class="panel-step">1</span>
+              <h2>Upload</h2>
             </div>
-            <p id="status" class="status"></p>
+            <p>Google Takeout zip/folder, My Maps KML/KMZ, or JSON/CSV/HTML/GeoJSON.</p>
+          </div>
+
+          <div id="dropzone" class="dropzone">
+            <div class="action-row">
+              <button id="pickFilesButton" class="button button-primary" type="button">Choose files</button>
+              <button id="pickFolderButton" class="button button-secondary" type="button">Choose folder</button>
+              <button id="extractButton" class="button button-ghost" type="button">Extract archive</button>
+            </div>
+
+            <p id="uploadStatus" class="status"></p>
             <ul id="fileList" class="file-list"></ul>
           </div>
+
+          <div id="extractMetrics" class="metric-grid hidden"></div>
+          <div id="artifactDownloads" class="download-grid hidden"></div>
 
           <input id="filesInput" class="hidden" type="file" multiple />
           <input id="folderInput" class="hidden" type="file" webkitdirectory directory multiple />
         </div>
 
-        <div class="panel">
-          <h2>Outputs</h2>
-          <div id="metrics" class="metrics hidden"></div>
-          <div id="downloads" class="downloads hidden"></div>
+        <div id="mapPanel" class="panel hidden">
+          <div class="panel-header">
+            <div>
+              <span class="panel-step">2</span>
+              <h2>Select Area</h2>
+            </div>
+            <p>Draw one rectangle on the map to limit the report to that region.</p>
+          </div>
+
+          <div id="map" class="map"></div>
+          <div class="selection-strip">
+            <p id="selectionSummary" class="status compact"></p>
+            <div class="action-row">
+              <button id="clearSelectionButton" class="button button-ghost" type="button">Clear area</button>
+              <button id="buildReportButton" class="button button-primary" type="button">Build report</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="reportPanel" class="panel report-panel hidden">
+          <div class="panel-header">
+            <div>
+              <span class="panel-step">3</span>
+              <h2>Create Sheet</h2>
+            </div>
+            <p>Review the filtered rows, then create a Google Sheet with note highlights.</p>
+          </div>
+
+          <div id="reportMetrics" class="metric-grid"></div>
+
+          <div class="action-row top-gap">
+            <button id="createSheetButton" class="button button-primary" type="button">Create Google Sheet</button>
+            <button id="downloadReportJsonButton" class="button button-secondary" type="button">Download report JSON</button>
+            <button id="downloadSheetCsvButton" class="button button-ghost" type="button">Download sheet CSV</button>
+          </div>
+
+          <p id="sheetStatus" class="status"></p>
+          <p id="oauthHint" class="helper-text"></p>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Title</th>
+                  <th>Exists</th>
+                  <th>Collection</th>
+                  <th>Note Review</th>
+                  <th>Personal Note</th>
+                </tr>
+              </thead>
+              <tbody id="reportTableBody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
-
-      <section id="previewPanel" class="panel hidden" style="margin-top: 1.25rem">
-        <h2>Preview</h2>
-        <table>
-          <thead>
-            <tr>
-              <th>Collection</th>
-              <th>Name</th>
-              <th>Description</th>
-              <th>Link</th>
-            </tr>
-          </thead>
-          <tbody id="previewBody"></tbody>
-        </table>
-      </section>
     </main>
-
-    <script>
-      const filesInput = document.getElementById('filesInput');
-      const folderInput = document.getElementById('folderInput');
-      const fileList = document.getElementById('fileList');
-      const statusEl = document.getElementById('status');
-      const metricsEl = document.getElementById('metrics');
-      const downloadsEl = document.getElementById('downloads');
-      const previewPanel = document.getElementById('previewPanel');
-      const previewBody = document.getElementById('previewBody');
-      const dropzone = document.getElementById('dropzone');
-
-      let selectedFiles = [];
-
-      document.getElementById('pickFilesButton').addEventListener('click', () => filesInput.click());
-      document.getElementById('pickFolderButton').addEventListener('click', () => folderInput.click());
-      document.getElementById('extractButton').addEventListener('click', runExtraction);
-
-      filesInput.addEventListener('change', () => mergeFiles([...filesInput.files]));
-      folderInput.addEventListener('change', () => mergeFiles([...folderInput.files]));
-
-      ['dragenter', 'dragover'].forEach((eventName) => {
-        dropzone.addEventListener(eventName, (event) => {
-          event.preventDefault();
-        });
-      });
-
-      dropzone.addEventListener('drop', (event) => {
-        event.preventDefault();
-        mergeFiles([...event.dataTransfer.files]);
-      });
-
-      renderStatus('No files selected yet.');
-
-      function mergeFiles(nextFiles) {
-        const byKey = new Map(selectedFiles.map((file) => [relativePathFor(file), file]));
-
-        for (const file of nextFiles) {
-          byKey.set(relativePathFor(file), file);
-        }
-
-        selectedFiles = [...byKey.values()].sort((left, right) =>
-          relativePathFor(left).localeCompare(relativePathFor(right)),
-        );
-
-        renderSelectedFiles();
-      }
-
-      function relativePathFor(file) {
-        return file.webkitRelativePath || file.name;
-      }
-
-      function renderSelectedFiles() {
-        fileList.innerHTML = '';
-
-        if (selectedFiles.length === 0) {
-          renderStatus('No files selected yet.');
-          return;
-        }
-
-        renderStatus(`${selectedFiles.length} file${selectedFiles.length === 1 ? '' : 's'} queued.`);
-
-        for (const file of selectedFiles.slice(0, 12)) {
-          const item = document.createElement('li');
-          item.innerHTML = `<span>${relativePathFor(file)}</span><span>${formatBytes(file.size)}</span>`;
-          fileList.appendChild(item);
-        }
-      }
-
-      async function runExtraction() {
-        if (selectedFiles.length === 0) {
-          renderStatus('Select a file, folder, or Takeout zip first.');
-          return;
-        }
-
-        renderStatus('Extracting places...');
-
-        const formData = new FormData();
-        for (const file of selectedFiles) {
-          formData.append('files', file, file.name);
-          formData.append('paths', relativePathFor(file));
-        }
-
-        const response = await fetch('/api/extract', {
-          method: 'POST',
-          body: formData,
-        });
-
-        const payload = await response.json();
-        if (!response.ok) {
-          renderStatus(payload.error || 'Extraction failed.');
-          return;
-        }
-
-        renderStatus(`Done. Extracted ${payload.summary.totalPlaces} places.`);
-        renderMetrics(payload.summary);
-        renderDownloads(payload.artifacts);
-        renderPreview(payload.places);
-      }
-
-      function renderMetrics(summary) {
-        metricsEl.innerHTML = '';
-        metricsEl.classList.remove('hidden');
-        metricsEl.appendChild(metricCard('Places', summary.totalPlaces));
-        metricsEl.appendChild(metricCard('Collections', summary.collections.length));
-      }
-
-      function renderDownloads(artifacts) {
-        downloadsEl.innerHTML = '';
-        downloadsEl.classList.remove('hidden');
-
-        const files = [
-          ['places.json', artifacts.json, 'application/json'],
-          ['places.csv', artifacts.csv, 'text/csv'],
-          ['places.geojson', artifacts.geojson, 'application/geo+json'],
-          ['places.md', artifacts.markdown, 'text/markdown'],
-        ];
-
-        for (const [name, content, type] of files) {
-          const link = document.createElement('a');
-          link.className = 'button-link secondary';
-          link.textContent = `Download ${name}`;
-          link.href = URL.createObjectURL(new Blob([content], { type }));
-          link.download = name;
-          downloadsEl.appendChild(link);
-        }
-      }
-
-      function renderPreview(places) {
-        previewPanel.classList.remove('hidden');
-        previewBody.innerHTML = '';
-
-        for (const place of places.slice(0, 50)) {
-          const row = document.createElement('tr');
-          row.innerHTML = `
-            <td>${escapeHtml(place.collection)}</td>
-            <td>${escapeHtml(place.name)}</td>
-            <td>${escapeHtml(place.description || place.note || '')}</td>
-            <td><a href="${place.googleMapsUrl}" target="_blank" rel="noreferrer">Open</a></td>
-          `;
-          previewBody.appendChild(row);
-        }
-      }
-
-      function metricCard(label, value) {
-        const item = document.createElement('div');
-        item.className = 'metric';
-        item.innerHTML = `<strong>${value}</strong><span>${label}</span>`;
-        return item;
-      }
-
-      function renderStatus(message) {
-        statusEl.textContent = message;
-      }
-
-      function formatBytes(size) {
-        if (size < 1024) return `${size} B`;
-        if (size < 1024 * 1024) return `${(size / 1024).toFixed(1)} KB`;
-        return `${(size / (1024 * 1024)).toFixed(1)} MB`;
-      }
-
-      function escapeHtml(value) {
-        return String(value)
-          .replaceAll('&', '&amp;')
-          .replaceAll('<', '&lt;')
-          .replaceAll('>', '&gt;')
-          .replaceAll('"', '&quot;');
-      }
-    </script>
   </body>
 </html>
