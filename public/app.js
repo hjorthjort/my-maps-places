@@ -25,15 +25,23 @@ const reportTableBody = document.getElementById('reportTableBody');
 const sheetStatus = document.getElementById('sheetStatus');
 const oauthHint = document.getElementById('oauthHint');
 const dropzone = document.getElementById('dropzone');
+const pickFilesButton = document.getElementById('pickFilesButton');
+const pickFolderButton = document.getElementById('pickFolderButton');
+const extractButton = document.getElementById('extractButton');
+const clearSelectionButton = document.getElementById('clearSelectionButton');
+const buildReportButton = document.getElementById('buildReportButton');
+const createSheetButton = document.getElementById('createSheetButton');
+const downloadReportJsonButton = document.getElementById('downloadReportJsonButton');
+const downloadSheetCsvButton = document.getElementById('downloadSheetCsvButton');
 
-document.getElementById('pickFilesButton').addEventListener('click', () => filesInput.click());
-document.getElementById('pickFolderButton').addEventListener('click', () => folderInput.click());
-document.getElementById('extractButton').addEventListener('click', runExtraction);
-document.getElementById('clearSelectionButton').addEventListener('click', clearSelection);
-document.getElementById('buildReportButton').addEventListener('click', buildReport);
-document.getElementById('createSheetButton').addEventListener('click', createGoogleSheet);
-document.getElementById('downloadReportJsonButton').addEventListener('click', downloadReportJson);
-document.getElementById('downloadSheetCsvButton').addEventListener('click', downloadSheetCsv);
+pickFilesButton.addEventListener('click', () => filesInput.click());
+pickFolderButton.addEventListener('click', () => folderInput.click());
+extractButton.addEventListener('click', runExtraction);
+clearSelectionButton.addEventListener('click', clearSelection);
+buildReportButton.addEventListener('click', buildReport);
+createSheetButton.addEventListener('click', createGoogleSheet);
+downloadReportJsonButton.addEventListener('click', downloadReportJson);
+downloadSheetCsvButton.addEventListener('click', downloadSheetCsv);
 
 filesInput.addEventListener('change', () => mergeFiles([...filesInput.files]));
 folderInput.addEventListener('change', () => mergeFiles([...folderInput.files]));
@@ -59,12 +67,22 @@ dropzone.addEventListener('drop', (event) => {
 bootstrap();
 
 async function bootstrap() {
-  state.config = await fetchJson('/api/config');
+  try {
+    state.config = await fetchJson('/api/config');
 
-  if (state.config.googleOAuthClientId) {
-    oauthHint.textContent = 'Google Sheet export is available once you sign in with Google.';
-  } else {
-    oauthHint.textContent = 'Set GOOGLE_OAUTH_CLIENT_ID to enable Google Sheet creation. Downloads still work without it.';
+    if (state.config.googleOAuthClientId) {
+      oauthHint.textContent = 'Google Sheet export is available once you sign in with Google.';
+    } else {
+      oauthHint.textContent = 'Set GOOGLE_OAUTH_CLIENT_ID to enable Google Sheet creation. Downloads still work without it.';
+    }
+  } catch (error) {
+    state.config = {
+      googleOAuthClientId: '',
+      googleSheetsScope: '',
+    };
+    oauthHint.textContent = 'App config could not be loaded. Check that the local server is running.';
+    sheetStatus.textContent = normaliseErrorMessage(error, 'Failed to load app configuration.');
+    sheetStatus.className = 'status error';
   }
 
   renderUploadStatus('No files selected yet.');
@@ -117,32 +135,46 @@ async function runExtraction() {
     return;
   }
 
-  renderUploadStatus('Extracting archive...');
   resetReport();
+  setUploadControlsDisabled(true);
 
-  const formData = new FormData();
-  for (const file of state.selectedFiles) {
-    formData.append('files', file, file.name);
-    formData.append('paths', relativePathFor(file));
+  const stopStatusWatch = startStatusWatch(uploadStatus, [
+    { delayMs: 0, message: 'Uploading archive...' },
+    { delayMs: 6000, message: 'Upload received. Parsing archive now. Large exports can take a few minutes.' },
+    { delayMs: 30000, message: 'Still parsing archive. The page is still working.' },
+    { delayMs: 90000, message: 'Still parsing archive after 90 seconds. If this never finishes, check the server logs for an extraction error.' },
+  ]);
+
+  try {
+    const formData = new FormData();
+    for (const file of state.selectedFiles) {
+      formData.append('files', file, file.name);
+      formData.append('paths', relativePathFor(file));
+    }
+
+    const response = await fetchWithTimeout('/api/extract', {
+      method: 'POST',
+      body: formData,
+    }, 20 * 60 * 1000);
+
+    const payload = await readResponsePayload(response);
+    if (!response.ok) {
+      renderUploadStatus(payload.error || 'Extraction failed.', true);
+      return;
+    }
+
+    state.extracted = payload;
+    state.bounds = null;
+    renderUploadStatus(`Extracted ${payload.summary.totalPlaces} places.`);
+    renderExtractMetrics(payload.summary);
+    renderArtifactDownloads(payload.artifacts);
+    setupMap(payload.places);
+  } catch (error) {
+    renderUploadStatus(normaliseErrorMessage(error, 'Extraction failed.'), true);
+  } finally {
+    stopStatusWatch();
+    setUploadControlsDisabled(false);
   }
-
-  const response = await fetch('/api/extract', {
-    method: 'POST',
-    body: formData,
-  });
-
-  const payload = await readResponsePayload(response);
-  if (!response.ok) {
-    renderUploadStatus(payload.error || 'Extraction failed.', true);
-    return;
-  }
-
-  state.extracted = payload;
-  state.bounds = null;
-  renderUploadStatus(`Extracted ${payload.summary.totalPlaces} places.`);
-  renderExtractMetrics(payload.summary);
-  renderArtifactDownloads(payload.artifacts);
-  setupMap(payload.places);
 }
 
 function renderExtractMetrics(summary) {
@@ -294,31 +326,43 @@ async function buildReport() {
     return;
   }
 
-  sheetStatus.textContent = 'Building filtered report and checking place status...';
-  sheetStatus.className = 'status';
+  setReportControlsDisabled(true);
 
-  const response = await fetch('/api/report', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      places: state.extracted.places,
-      bounds: state.bounds,
-    }),
-  });
+  const stopStatusWatch = startStatusWatch(sheetStatus, [
+    { delayMs: 0, message: 'Building filtered report and checking place status...' },
+    { delayMs: 8000, message: 'Still checking place status. This step may take a little while for larger selections.' },
+  ]);
 
-  const payload = await readResponsePayload(response);
-  if (!response.ok) {
-    sheetStatus.textContent = payload.error || 'Failed to build report.';
+  try {
+    const response = await fetchWithTimeout('/api/report', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        places: state.extracted.places,
+        bounds: state.bounds,
+      }),
+    }, 10 * 60 * 1000);
+
+    const payload = await readResponsePayload(response);
+    if (!response.ok) {
+      sheetStatus.textContent = payload.error || 'Failed to build report.';
+      sheetStatus.className = 'status error';
+      return;
+    }
+
+    state.report = payload;
+    renderReport(payload);
+    sheetStatus.textContent = `Report ready with ${payload.summary.selectedPlaces} places.`;
+    sheetStatus.className = 'status';
+  } catch (error) {
+    sheetStatus.textContent = normaliseErrorMessage(error, 'Failed to build report.');
     sheetStatus.className = 'status error';
-    return;
+  } finally {
+    stopStatusWatch();
+    setReportControlsDisabled(false);
   }
-
-  state.report = payload;
-  renderReport(payload);
-  sheetStatus.textContent = `Report ready with ${payload.summary.selectedPlaces} places.`;
-  sheetStatus.className = 'status';
 }
 
 function renderReport(report) {
@@ -365,9 +409,10 @@ async function createGoogleSheet() {
   try {
     sheetStatus.textContent = 'Requesting Google access...';
     sheetStatus.className = 'status';
+    setSheetControlsDisabled(true);
 
     const accessToken = await requestAccessToken();
-    const response = await fetch('/api/google-sheet', {
+    const response = await fetchWithTimeout('/api/google-sheet', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -377,7 +422,7 @@ async function createGoogleSheet() {
         title: `Saved places report ${new Date().toISOString().slice(0, 10)}`,
         sheetPayload: state.report.sheet,
       }),
-    });
+    }, 5 * 60 * 1000);
 
     const payload = await readResponsePayload(response);
     if (!response.ok) {
@@ -387,8 +432,10 @@ async function createGoogleSheet() {
     sheetStatus.innerHTML = `Google Sheet created. <a href="${payload.spreadsheetUrl}" target="_blank" rel="noreferrer">Open spreadsheet</a>`;
     sheetStatus.className = 'status';
   } catch (error) {
-    sheetStatus.textContent = error instanceof Error ? error.message : 'Google Sheet creation failed.';
+    sheetStatus.textContent = normaliseErrorMessage(error, 'Google Sheet creation failed.');
     sheetStatus.className = 'status error';
+  } finally {
+    setSheetControlsDisabled(false);
   }
 }
 
@@ -489,6 +536,25 @@ function renderUploadStatus(message, isError = false) {
   uploadStatus.className = `status${isError ? ' error' : ''}`;
 }
 
+function setUploadControlsDisabled(disabled) {
+  pickFilesButton.disabled = disabled;
+  pickFolderButton.disabled = disabled;
+  extractButton.disabled = disabled;
+  filesInput.disabled = disabled;
+  folderInput.disabled = disabled;
+}
+
+function setReportControlsDisabled(disabled) {
+  clearSelectionButton.disabled = disabled;
+  buildReportButton.disabled = disabled;
+}
+
+function setSheetControlsDisabled(disabled) {
+  createSheetButton.disabled = disabled;
+  downloadReportJsonButton.disabled = disabled;
+  downloadSheetCsvButton.disabled = disabled;
+}
+
 function existsBadge(status) {
   if (status === 'likely') {
     return '<span class="badge badge-good">Likely</span>';
@@ -550,8 +616,14 @@ function formatBytes(size) {
 }
 
 async function fetchJson(url) {
-  const response = await fetch(url);
-  return readResponsePayload(response);
+  const response = await fetchWithTimeout(url, {}, 30000);
+  const payload = await readResponsePayload(response);
+
+  if (!response.ok) {
+    throw new Error(payload.error || `Request failed with HTTP ${response.status}`);
+  }
+
+  return payload;
 }
 
 async function readResponsePayload(response) {
@@ -566,4 +638,53 @@ async function readResponsePayload(response) {
   } catch {
     return { error: text };
   }
+}
+
+async function fetchWithTimeout(url, init, timeoutMs) {
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(new Error('Request timed out')), timeoutMs);
+
+  try {
+    return await fetch(url, {
+      ...init,
+      signal: controller.signal,
+    });
+  } finally {
+    clearTimeout(timeoutId);
+  }
+}
+
+function startStatusWatch(element, updates) {
+  const timers = [];
+
+  for (const update of updates) {
+    timers.push(
+      setTimeout(() => {
+        element.textContent = update.message;
+        element.className = 'status';
+      }, update.delayMs),
+    );
+  }
+
+  return () => {
+    for (const timer of timers) {
+      clearTimeout(timer);
+    }
+  };
+}
+
+function normaliseErrorMessage(error, fallback) {
+  if (error && typeof error === 'object' && 'name' in error && error.name === 'AbortError') {
+    return 'The request timed out. Large archives can take a while, but this exceeded the current wait limit.';
+  }
+
+  if (error instanceof TypeError) {
+    return 'The request failed before the server responded. Check that the local server is still running.';
+  }
+
+  if (error instanceof Error && error.message) {
+    return error.message;
+  }
+
+  return fallback;
 }
