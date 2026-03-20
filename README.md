@@ -87,6 +87,16 @@ Export a custom map as `KML` or `KMZ`, then upload that file.
 - The browser upload limit is currently `1 GB` per file.
 - If Google does not include a place description or note in the export, the output will not invent one.
 
+## Licensing And Asset Compliance
+
+- The repository now includes a project [LICENSE](/Users/hjort/code/google-maps-extractor/LICENSE) file.
+- Third-party asset and service notices are documented in [THIRD_PARTY_NOTICES.md](/Users/hjort/code/google-maps-extractor/THIRD_PARTY_NOTICES.md).
+- The shipped web app exposes a public notices page at `/third-party.html`.
+- No webfonts are bundled. The CSS uses local system font names only.
+- Leaflet and Leaflet.draw are bundled and redistributed with license notice copies under [public/licenses/leaflet-bsd-2-clause.txt](/Users/hjort/code/google-maps-extractor/public/licenses/leaflet-bsd-2-clause.txt) and [public/licenses/leaflet-draw-mit.txt](/Users/hjort/code/google-maps-extractor/public/licenses/leaflet-draw-mit.txt).
+- The map uses OpenStreetMap raster tiles, so visible attribution must remain in place and usage must continue following the OSM tile policy.
+- Google Identity Services is loaded from Google’s hosted script URL and is not vendored locally.
+
 ## Test
 
 ```bash

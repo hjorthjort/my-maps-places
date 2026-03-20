@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Third-Party Notices</title>
+    <link rel="stylesheet" href="/styles.css" />
+  </head>
+  <body>
+    <main class="shell">
+      <section class="panel legal-panel">
+        <h1>Third-Party Notices</h1>
+        <p class="hero-copy">
+          This app does not bundle any font files. It uses system font names only.
+          The bundled browser-side open-source assets are Leaflet and Leaflet.draw.
+          The map view also uses OpenStreetMap tiles and loads Google Identity Services from Google’s hosted URL.
+        </p>
+
+        <h2>Bundled Assets</h2>
+        <ul class="legal-list">
+          <li>
+            Leaflet 1.9.4, BSD-2-Clause.
+            <a href="https://github.com/Leaflet/Leaflet" target="_blank" rel="noreferrer">Upstream</a>.
+            <a href="/licenses/leaflet-bsd-2-clause.txt">License text</a>.
+          </li>
+          <li>
+            Leaflet.draw 1.0.4, MIT.
+            <a href="https://github.com/Leaflet/Leaflet.draw" target="_blank" rel="noreferrer">Upstream</a>.
+            <a href="/licenses/leaflet-draw-mit.txt">License text</a>.
+          </li>
+        </ul>
+
+        <h2>External Services</h2>
+        <ul class="legal-list">
+          <li>
+            OpenStreetMap raster tiles:
+            <a href="https://operations.osmfoundation.org/policies/tiles/" target="_blank" rel="noreferrer">Tile Usage Policy</a>
+            and
+            <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">copyright page</a>.
+          </li>
+          <li>
+            Google Identity Services:
+            <a href="https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid#load_the_client_library" target="_blank" rel="noreferrer">official loading guidance</a>.
+          </li>
+        </ul>
+
+        <h2>Notes</h2>
+        <ul class="legal-list">
+          <li>The app already shows visible OpenStreetMap attribution on the map itself.</li>
+          <li>The Google Identity library is intentionally not vendored; Google documents that it should be loaded from `accounts.google.com`.</li>
+          <li>The repository also includes a root `THIRD_PARTY_NOTICES.md` file with a fuller summary.</li>
+        </ul>
+      </section>
+    </main>
+  </body>
+</html>

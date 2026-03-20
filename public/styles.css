@@ -47,6 +47,22 @@ body::before {
   padding: 2rem 0 3rem;
 }
 
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin-top: 1.1rem;
+  padding: 0.9rem 0 0.2rem;
+  color: var(--muted);
+  font-size: 0.94rem;
+}
+
+.footer a,
+.legal-panel a {
+  color: var(--accent);
+}
+
 .hero {
   padding: 1.4rem 0 1.2rem;
 }
@@ -90,6 +106,19 @@ p {
   margin-top: 1rem;
   max-width: 56rem;
   font-size: 1.05rem;
+}
+
+.legal-panel h2 {
+  margin-top: 1.2rem;
+}
+
+.legal-list {
+  padding-left: 1.2rem;
+  color: var(--muted);
+}
+
+.legal-list li + li {
+  margin-top: 0.55rem;
 }
 
 .layout {
