@@ -131,7 +131,7 @@ async function runExtraction() {
     body: formData,
   });
 
-  const payload = await response.json();
+  const payload = await readResponsePayload(response);
   if (!response.ok) {
     renderUploadStatus(payload.error || 'Extraction failed.', true);
     return;
@@ -308,7 +308,7 @@ async function buildReport() {
     }),
   });
 
-  const payload = await response.json();
+  const payload = await readResponsePayload(response);
   if (!response.ok) {
     sheetStatus.textContent = payload.error || 'Failed to build report.';
     sheetStatus.className = 'status error';
@@ -379,7 +379,7 @@ async function createGoogleSheet() {
       }),
     });
 
-    const payload = await response.json();
+    const payload = await readResponsePayload(response);
     if (!response.ok) {
       throw new Error(payload.error || 'Google Sheet creation failed.');
     }
@@ -551,5 +551,19 @@ function formatBytes(size) {
 
 async function fetchJson(url) {
   const response = await fetch(url);
-  return response.json();
+  return readResponsePayload(response);
+}
+
+async function readResponsePayload(response) {
+  const text = await response.text();
+
+  if (!text) {
+    return {};
+  }
+
+  try {
+    return JSON.parse(text);
+  } catch {
+    return { error: text };
+  }
 }

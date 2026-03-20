@@ -1,3 +1,6 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -14,13 +17,17 @@ import { buildAreaReport } from './core/reporting.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+const uploadDir = path.join(os.tmpdir(), 'google-maps-extractor-uploads');
+const maxUploadFileSizeBytes = 1024 * 1024 * 1024;
+
+fs.mkdirSync(uploadDir, { recursive: true });
 
 const app = express();
 const upload = multer({
-  storage: multer.memoryStorage(),
+  dest: uploadDir,
   limits: {
-    fileSize: 100 * 1024 * 1024,
-    files: 500,
+    fileSize: maxUploadFileSizeBytes,
+    files: 2000,
   },
 });
 
@@ -40,10 +47,10 @@ app.get('/api/config', (_req, res) => {
   });
 });
 
-app.post('/api/extract', upload.array('files', 500), async (req, res) => {
-  try {
-    const files = req.files || [];
+app.post('/api/extract', upload.array('files', 2000), async (req, res) => {
+  const files = req.files || [];
 
+  try {
     if (files.length === 0) {
       res.status(400).json({ error: 'Upload at least one file, folder, zip, KML, KMZ, JSON, CSV, or HTML export.' });
       return;
@@ -57,7 +64,7 @@ app.post('/api/extract', upload.array('files', 500), async (req, res) => {
 
     const entries = files.map((file, index) => ({
       relativePath: rawPaths[index] || file.originalname,
-      buffer: file.buffer,
+      filePath: file.path,
     }));
 
     const result = await extractPlaces(entries);
@@ -66,6 +73,8 @@ app.post('/api/extract', upload.array('files', 500), async (req, res) => {
     res.status(500).json({
       error: error instanceof Error ? error.message : 'Unknown extraction error',
     });
+  } finally {
+    await cleanupUploadedFiles(files);
   }
 });
 
@@ -118,7 +127,41 @@ app.post('/api/google-sheet', async (req, res) => {
   }
 });
 
+app.use((error, _req, res, _next) => {
+  if (error instanceof multer.MulterError) {
+    if (error.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({
+        error: `Upload too large. The current limit is 1 GB per file. Your 322 MB archive should fit after restarting the server.`,
+      });
+      return;
+    }
+
+    if (error.code === 'LIMIT_FILE_COUNT') {
+      res.status(413).json({
+        error: 'Too many uploaded files. The current limit is 2000 files per upload.',
+      });
+      return;
+    }
+  }
+
+  res.status(500).json({
+    error: error instanceof Error ? error.message : 'Unexpected server error',
+  });
+});
+
 const port = Number.parseInt(process.env.PORT || '3000', 10);
 app.listen(port, () => {
   process.stdout.write(`Google Maps extractor running at http://localhost:${port}\n`);
 });
+
+async function cleanupUploadedFiles(files) {
+  await Promise.allSettled(
+    files.map((file) => {
+      if (!file?.path) {
+        return Promise.resolve();
+      }
+
+      return fsp.rm(file.path, { force: true });
+    }),
+  );
+}

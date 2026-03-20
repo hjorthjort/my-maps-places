@@ -1,3 +1,6 @@
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
@@ -96,4 +99,41 @@ test('extracts supported files from zip uploads', async () => {
   assert.equal(result.places[0].collection, 'Food');
   assert.equal(result.places[0].name, 'Le Bon Marche');
   assert.match(result.places[0].description, /Great lunch stop/);
+});
+
+test('extracts places from disk-backed upload files', async () => {
+  const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gme-upload-test-'));
+  const filePath = path.join(tempDir, 'Saved Places.json');
+
+  try {
+    await fs.writeFile(
+      filePath,
+      JSON.stringify({
+        listName: 'Want to go',
+        places: [
+          {
+            name: 'Eiffel Tower',
+            note: 'Evening visit',
+            url: 'https://www.google.com/maps/place/Eiffel+Tower/@48.85837,2.294481,17z',
+            location: {
+              latitude: 48.85837,
+              longitude: 2.294481,
+            },
+          },
+        ],
+      }),
+    );
+
+    const result = await extractPlaces([
+      {
+        relativePath: 'Saved Places.json',
+        filePath,
+      },
+    ]);
+
+    assert.equal(result.summary.totalPlaces, 1);
+    assert.equal(result.places[0].name, 'Eiffel Tower');
+  } finally {
+    await fs.rm(tempDir, { recursive: true, force: true });
+  }
 });

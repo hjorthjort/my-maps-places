@@ -35,6 +35,8 @@ npm start
 
 Open `http://localhost:3000`.
 
+The web uploader now accepts files up to `1 GB` each and writes uploads to a temp directory first, so large archives do not have to sit entirely in request memory.
+
 ## Enable Google Sheet creation
 
 The report website can create a real Google Sheet in your Google account, but you need a browser OAuth client first.
@@ -82,6 +84,7 @@ Export a custom map as `KML` or `KMZ`, then upload that file.
 - Geographic filtering only applies to places that have coordinates.
 - The existence check is best-effort. It checks the Google Maps result page and classifies rows as `Likely`, `No`, or `Unknown`.
 - Sensitive note detection is also heuristic. It currently flags things that look like phone numbers, email addresses, street addresses, access/security info, or booking details.
+- The browser upload limit is currently `1 GB` per file.
 - If Google does not include a place description or note in the export, the output will not invent one.
 
 ## Test

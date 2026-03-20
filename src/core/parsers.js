@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import path from 'node:path';
 
 import AdmZip from 'adm-zip';
@@ -84,22 +85,23 @@ export async function parseEntryToPlaces(entry, options = {}) {
     sourceFile: entry.relativePath,
     sourceFormat: extension.replace('.', '') || 'unknown',
   };
+  const buffer = await getEntryBuffer(entry);
 
   switch (extension) {
     case '.zip':
     case '.kmz':
-      return parseZipEntry(entry, options);
+      return parseZipEntry({ ...entry, buffer }, options);
     case '.kml':
-      return parseKmlEntry(entry, fileContext);
+      return parseKmlEntry(buffer, fileContext);
     case '.geojson':
-      return parseGeoJsonEntry(entry, fileContext);
+      return parseGeoJsonEntry(buffer, fileContext);
     case '.json':
-      return parseJsonEntry(entry, fileContext);
+      return parseJsonEntry(buffer, fileContext);
     case '.csv':
-      return parseCsvEntry(entry, fileContext);
+      return parseCsvEntry(buffer, fileContext);
     case '.html':
     case '.htm':
-      return parseHtmlEntry(entry, fileContext);
+      return parseHtmlEntry(buffer, fileContext);
     default:
       return [];
   }
@@ -133,8 +135,8 @@ async function parseZipEntry(entry, options) {
   return output;
 }
 
-function parseKmlEntry(entry, fileContext) {
-  const text = bufferToText(entry.buffer);
+function parseKmlEntry(buffer, fileContext) {
+  const text = bufferToText(buffer);
   const parsed = xmlParser.parse(text);
   const root = parsed.kml || parsed;
   const output = [];
@@ -227,8 +229,8 @@ function extractKmlExtendedData(extendedData) {
   return output;
 }
 
-function parseGeoJsonEntry(entry, fileContext) {
-  const text = bufferToText(entry.buffer);
+function parseGeoJsonEntry(buffer, fileContext) {
+  const text = bufferToText(buffer);
   const parsed = JSON.parse(text);
   const features =
     parsed.type === 'FeatureCollection'
@@ -272,8 +274,8 @@ function parseGeoJsonEntry(entry, fileContext) {
     .filter((place) => place.name || place.googleMapsUrl || (place.latitude !== null && place.longitude !== null));
 }
 
-function parseJsonEntry(entry, fileContext) {
-  const text = bufferToText(entry.buffer);
+function parseJsonEntry(buffer, fileContext) {
+  const text = bufferToText(buffer);
   const parsed = JSON.parse(text);
   const output = [];
 
@@ -367,8 +369,8 @@ function placeCandidateFromObject(object, context) {
   };
 }
 
-function parseCsvEntry(entry, fileContext) {
-  const text = bufferToText(entry.buffer);
+function parseCsvEntry(buffer, fileContext) {
+  const text = bufferToText(buffer);
   const parsed = Papa.parse(text, {
     header: true,
     skipEmptyLines: true,
@@ -386,8 +388,8 @@ function parseCsvEntry(entry, fileContext) {
     .filter(Boolean);
 }
 
-function parseHtmlEntry(entry, fileContext) {
-  const text = bufferToText(entry.buffer);
+function parseHtmlEntry(buffer, fileContext) {
+  const text = bufferToText(buffer);
   const $ = load(text);
   const output = [];
 
@@ -429,6 +431,18 @@ function parseHtmlEntry(entry, fileContext) {
 
 function bufferToText(buffer) {
   return buffer.toString('utf8').replace(/^\uFEFF/, '');
+}
+
+async function getEntryBuffer(entry) {
+  if (entry.buffer) {
+    return entry.buffer;
+  }
+
+  if (entry.filePath) {
+    return fs.readFile(entry.filePath);
+  }
+
+  throw new Error(`Missing upload contents for ${entry.relativePath}`);
 }
 
 function readNodeText(value) {
