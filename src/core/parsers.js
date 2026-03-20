@@ -80,30 +80,36 @@ export function supportsEntryExtension(filePath) {
 
 export async function parseEntryToPlaces(entry, options = {}) {
   const extension = path.extname(entry.relativePath).toLowerCase();
-  const fileContext = {
-    defaultCollection: baseNameWithoutExtension(entry.relativePath),
-    sourceFile: entry.relativePath,
-    sourceFormat: extension.replace('.', '') || 'unknown',
-  };
-  const buffer = await getEntryBuffer(entry);
 
-  switch (extension) {
-    case '.zip':
-    case '.kmz':
-      return parseZipEntry({ ...entry, buffer }, options);
-    case '.kml':
-      return parseKmlEntry(buffer, fileContext);
-    case '.geojson':
-      return parseGeoJsonEntry(buffer, fileContext);
-    case '.json':
-      return parseJsonEntry(buffer, fileContext);
-    case '.csv':
-      return parseCsvEntry(buffer, fileContext);
-    case '.html':
-    case '.htm':
-      return parseHtmlEntry(buffer, fileContext);
-    default:
-      return [];
+  try {
+    const fileContext = {
+      defaultCollection: baseNameWithoutExtension(entry.relativePath),
+      sourceFile: entry.relativePath,
+      sourceFormat: extension.replace('.', '') || 'unknown',
+    };
+    const buffer = await getEntryBuffer(entry);
+
+    switch (extension) {
+      case '.zip':
+      case '.kmz':
+        return parseZipEntry({ ...entry, buffer }, options);
+      case '.kml':
+        return parseKmlEntry(buffer, fileContext);
+      case '.geojson':
+        return parseGeoJsonEntry(buffer, fileContext);
+      case '.json':
+        return parseJsonEntry(buffer, fileContext);
+      case '.csv':
+        return parseCsvEntry(buffer, fileContext);
+      case '.html':
+      case '.htm':
+        return parseHtmlEntry(buffer, fileContext);
+      default:
+        return [];
+    }
+  } catch (error) {
+    emitWarning(options, entry.relativePath, error);
+    return [];
   }
 }
 
@@ -443,6 +449,17 @@ async function getEntryBuffer(entry) {
   }
 
   throw new Error(`Missing upload contents for ${entry.relativePath}`);
+}
+
+function emitWarning(options, relativePath, error) {
+  if (typeof options.onWarning !== 'function') {
+    return;
+  }
+
+  options.onWarning({
+    file: relativePath,
+    error: error instanceof Error ? error.message : String(error),
+  });
 }
 
 function readNodeText(value) {

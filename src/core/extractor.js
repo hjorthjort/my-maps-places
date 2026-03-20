@@ -18,9 +18,12 @@ import {
 
 export async function extractPlaces(entries) {
   const rawPlaces = [];
+  const warnings = [];
 
   for (const entry of entries) {
-    rawPlaces.push(...(await parseEntryToPlaces(entry)));
+    rawPlaces.push(...(await parseEntryToPlaces(entry, {
+      onWarning: (warning) => warnings.push(warning),
+    })));
   }
 
   const places = dedupePlaces(rawPlaces.map(finalisePlace))
@@ -35,6 +38,7 @@ export async function extractPlaces(entries) {
 
   return {
     places,
+    warnings,
     summary: summarisePlaces(places),
     artifacts: {
       json: renderJson(places),

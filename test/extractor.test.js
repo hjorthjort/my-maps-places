@@ -101,6 +101,42 @@ test('extracts supported files from zip uploads', async () => {
   assert.match(result.places[0].description, /Great lunch stop/);
 });
 
+test('skips malformed files inside zip archives and keeps valid places', async () => {
+  const zip = new AdmZip();
+  zip.addFile('Saved/bad.json', Buffer.from('{"listName": "Broken"'));
+  zip.addFile(
+    'Saved/good.json',
+    Buffer.from(
+      JSON.stringify({
+        listName: 'Want to go',
+        places: [
+          {
+            name: 'Eiffel Tower',
+            note: 'Evening visit',
+            url: 'https://www.google.com/maps/place/Eiffel+Tower/@48.85837,2.294481,17z',
+            location: {
+              latitude: 48.85837,
+              longitude: 2.294481,
+            },
+          },
+        ],
+      }),
+    ),
+  );
+
+  const result = await extractPlaces([
+    {
+      relativePath: 'takeout.zip',
+      buffer: zip.toBuffer(),
+    },
+  ]);
+
+  assert.equal(result.summary.totalPlaces, 1);
+  assert.equal(result.places[0].name, 'Eiffel Tower');
+  assert.equal(result.warnings.length, 1);
+  assert.match(result.warnings[0].error, /JSON|property value|position/i);
+});
+
 test('extracts places from disk-backed upload files', async () => {
   const tempDir = await fs.mkdtemp(path.join(os.tmpdir(), 'gme-upload-test-'));
   const filePath = path.join(tempDir, 'Saved Places.json');

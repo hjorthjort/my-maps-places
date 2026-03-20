@@ -165,7 +165,7 @@ async function runExtraction() {
 
     state.extracted = payload;
     state.bounds = null;
-    renderUploadStatus(`Extracted ${payload.summary.totalPlaces} places.`);
+    renderUploadStatus(buildExtractionStatusMessage(payload));
     renderExtractMetrics(payload.summary);
     renderArtifactDownloads(payload.artifacts);
     setupMap(payload.places);
@@ -534,6 +534,17 @@ function metricCard(label, value) {
 function renderUploadStatus(message, isError = false) {
   uploadStatus.textContent = message;
   uploadStatus.className = `status${isError ? ' error' : ''}`;
+}
+
+function buildExtractionStatusMessage(payload) {
+  const warningCount = Array.isArray(payload.warnings) ? payload.warnings.length : 0;
+
+  if (warningCount === 0) {
+    return `Extracted ${payload.summary.totalPlaces} places.`;
+  }
+
+  const firstWarning = payload.warnings[0];
+  return `Extracted ${payload.summary.totalPlaces} places. Skipped ${warningCount} unreadable file${warningCount === 1 ? '' : 's'}. First warning: ${firstWarning.file} (${firstWarning.error}).`;
 }
 
 function setUploadControlsDisabled(disabled) {
